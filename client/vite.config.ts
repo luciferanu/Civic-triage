@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 const proxy = { "/api": "http://127.0.0.1:4000" };
 
 export default defineConfig({
+  base: "/Civic-triage/",
   envDir: "..",
   plugins: [react(), tailwindcss()],
   server: { port: 5173, strictPort: true, proxy },
