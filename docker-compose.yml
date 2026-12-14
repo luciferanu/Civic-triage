@@ -1,0 +1,44 @@
+name: civic-triage
+
+services:
+  db:
+    build: ./infra/postgres
+    image: civic-triage/postgres:pg16
+    environment:
+      POSTGRES_USER: civic
+      POSTGRES_PASSWORD: civic
+      POSTGRES_DB: civic
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/db/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      # -h 127.0.0.1 so the temporary init-time server does not count as ready
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U civic -d civic"]
+      interval: 3s
+      timeout: 3s
+      retries: 40
+
+  localstack:
+    # Last line of releases that runs without a LocalStack auth token. Do not change to :latest.
+    image: localstack/localstack:4.14.0
+    environment:
+      SERVICES: s3,sqs
+      AWS_DEFAULT_REGION: us-east-1
+      S3_BUCKET: civic-triage-photos
+      SQS_QUEUE_NAME: civic-triage-queue
+      CORS_ORIGIN: http://localhost:5173
+    ports:
+      - "127.0.0.1:4566:4566"
+    volumes:
+      - ./infra/localstack/init.sh:/etc/localstack/init/ready.d/init.sh:ro
+    healthcheck:
+      # Healthy only once the init script has created the bucket and both queues
+      test: ["CMD-SHELL", "awslocal s3api head-bucket --bucket civic-triage-photos && awslocal sqs get-queue-url --queue-name civic-triage-queue"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+volumes:
+  pgdata:
